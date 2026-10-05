@@ -103,13 +103,13 @@ print(resumen.to_string(index=False))
 ruta_mm = os.path.join(carpeta, "matches_mundial2026.csv")
 partidos = pd.read_csv(ruta_mm, sep=";")
 
-#añadimos a partidos la ronda y quitamos el id de la ronda:
+#añadimos a partidos la ronda:
 ruta_stages = os.path.join(carpeta, "tournament_stages.csv")
 stages = pd.read_csv(ruta_stages)
 
 partidos = partidos.merge(stages[["stage_id", "stage_name"]], on="stage_id", how="left")
 
-#añadimos a partidos el estadio, la ciudad y el país, y quitamos el id del estadio:
+#añadimos a partidos el estadio, la ciudad y el país:
 ruta_venues = os.path.join(carpeta, "worldcup_venues.csv")
 venues = pd.read_csv(ruta_venues, sep=";")
 
@@ -140,7 +140,7 @@ partidos["home_penalty_score"] = partidos["home_penalty_score"].fillna(0)
 partidos["away_penalty_score"] = partidos["away_penalty_score"].fillna(0)
 
 
-#añadimos a partidos el nombre del árbitro, y quitamos su id:
+#añadimos a partidos el nombre del árbitro:
 ruta_referee = os.path.join(carpeta, "index_referees.csv")
 referee = pd.read_csv(ruta_referee, sep=";")
 
@@ -152,4 +152,40 @@ partidos.rename(columns={"name":"arbitro_partido"}, inplace=True)
 partidos = partidos.drop(columns=["venue_id", "stage_id", "kickoff_time_utc",'home_team_id', 'away_team_id', 'status', 'result_type',
 'home_xg', 'away_xg', 'player_of_the_match_id', 'capacidad_estadio_pct', 'clima', 'team_id_x', 'team_id_y'])
 partidos.rename(columns={"match_id":"index_partido", "date":"fecha_partido", "stage_name":"ronda", "stadium_name":"estadio", "city":"ciudad_partido", "country":"pais_partido", "home_score":"marcador_local", "away_score":"marcador_visitante", "home_penalty_score":"penalty_local", "away_penalty_score":"penalty_visitante"}, inplace=True)
-print(partidos.columns)
+
+partidos = partidos.set_index("index_partido")
+
+
+
+
+#JUGADORES
+ruta_j = os.path.join(carpeta, "2026player_stats.csv")
+jugadores = pd.read_csv(ruta_j, sep=";")
+copia_jugadores = jugadores.copy() #para utilizarlo en "eventos"
+
+
+#añadimos el nombre de la selección y eliminamos el id:
+jugadores = jugadores.merge(teams[["team_id", "team_name"]], on="team_id", how="left")
+jugadores.rename(columns={"team_name":"seleccion_nacional"}, inplace=True)
+
+
+#añadimos su club y su valor en el mercado:
+ruta_squads = os.path.join(carpeta, "2026squads_and_players.csv")
+squads = pd.read_csv(ruta_squads, sep=";")
+jugadores = jugadores.merge(squads[["player_name", "club_team","market_value_eur", "caps"]], on="player_name", how="left")
+jugadores.rename(columns={"club_team":"club_jugador", "market_value_eur": "valor_mercado", "caps": "partidos_seleccion", 'player_name': "nombre_jugador", 'position': "posicion", 'matches_played':"partidos_jugados", 'minutes_played':"minutos_jugados", 'goals':"goles",'assists': "asistencias", 'shots':"tiros", 'yellow_cards':"tarjetas_amarillas", 'red_cards':"tarjetas_rojas", 'saves':"paradas",'goals_conceded': "goles_concedidos", 'average_rating':"calificacion_media"}, inplace=True)
+jugadores.drop(columns=["player_id","team_id","matches_started","shots_on_target", "penalty_goals", "own_goals", "clean_sheets", "Unnamed: 18"], inplace=True)
+
+jugadores.set_index("nombre_jugador")
+
+
+#EVENTOS
+ruta_eventos = os.path.join(carpeta, "2026match_register.csv")
+eventos = pd.read_csv(ruta_eventos, sep=";")
+
+eventos = eventos.merge(copia_jugadores[["player_id", "player_name"]], on="player_id", how="left")
+eventos = eventos.merge(teams[["team_id", "team_name"]], on="team_id", how="left")
+eventos.drop(columns=["player_id", "team_id"], inplace=True)
+eventos.rename(columns={"team_name":"seleccion_evento", "player_name": "nombre_jugador", "minute": "minuto_evento", "event_id": "index_evento", "match_id": "index_partido", "event_type": "tipo_evento"}, inplace=True)
+
+eventos = eventos.set_index("index_evento")
