@@ -22,6 +22,7 @@ for archivo in archivos:
     try:
         datasets[archivo] = pd.read_csv(ruta)
         print(archivo, "→ OK")
+
     except Exception as e:
         print(archivo, "→ ERROR")
         print(e)
@@ -67,7 +68,7 @@ for nombre, df in datasets.items():
     print(df.dtypes)
 
     # Descripcion
-    print("\nDescripcion ç:")
+    print("\nDescripción:")
     print(df.describe())
 
 
@@ -95,7 +96,60 @@ print(resumen.to_string(index=False))
 # APARTADO 2
 # Crear los DataFrames partidos, eventos y jugadores
 
-# En este apartado se construirán los tres DataFrames
-# definitivos a partir de los datasets originales.
-# Las columnas definitivas se añadirán en los siguientes pasos
-# siguiendo exactamente las indicaciones del enunciado.
+# En este apartado se construirán los tres DataFrames definitivos a partir de los datasets originales.
+# Las columnas definitivas se añadirán en los siguientes pasos siguiendo exactamente las indicaciones del enunciado.
+
+#PARTIDOS
+ruta_mm = os.path.join(carpeta, "matches_mundial2026.csv")
+partidos = pd.read_csv(ruta_mm, sep=";")
+
+#añadimos a partidos la ronda y quitamos el id de la ronda:
+ruta_stages = os.path.join(carpeta, "tournament_stages.csv")
+stages = pd.read_csv(ruta_stages)
+
+partidos = partidos.merge(stages[["stage_id", "stage_name"]], on="stage_id", how="left")
+
+#añadimos a partidos el estadio, la ciudad y el país, y quitamos el id del estadio:
+ruta_venues = os.path.join(carpeta, "worldcup_venues.csv")
+venues = pd.read_csv(ruta_venues, sep=";")
+
+partidos = partidos.merge(venues[["venue_id", "stadium_name", "city", "country"]], on="venue_id", how="left")
+
+
+#añadimos el nombre de las selecciones (local y visitante):
+ruta_teams = os.path.join(carpeta, "2026nationalteams.csv")
+teams = pd.read_csv(ruta_teams)
+
+partidos = partidos.merge(teams[["team_id", "team_name"]], left_on="home_team_id", right_on="team_id", how="left")
+partidos.rename(columns={"team_name":"seleccion_local"}, inplace=True)
+
+partidos = partidos.merge(teams[["team_id", "team_name"]], left_on="away_team_id", right_on="team_id", how="left")
+partidos.rename(columns={"team_name":"seleccion_visitante"}, inplace=True)
+
+#añadimos si hubo prórroga o no en el partido:
+def prorroga(fila):
+    if fila["result_type"] == "Regular":
+        return "No"
+    else:
+        return "Sí"
+
+partidos["prorroga"] = partidos.apply(prorroga, axis=1)
+
+#ponemos en 0 los penaltis de los partidos que no hayan llegado a penaltis (rellenamos nulos)
+partidos["home_penalty_score"] = partidos["home_penalty_score"].fillna(0)
+partidos["away_penalty_score"] = partidos["away_penalty_score"].fillna(0)
+
+
+#añadimos a partidos el nombre del árbitro, y quitamos su id:
+ruta_referee = os.path.join(carpeta, "index_referees.csv")
+referee = pd.read_csv(ruta_referee, sep=";")
+
+partidos = partidos.merge(referee[["referee_id", "name"]], on="referee_id", how="left")
+partidos = partidos.drop(columns="referee_id")
+partidos.rename(columns={"name":"arbitro_partido"}, inplace=True)
+
+#eliminamos las columnas que no se piden y renombramos las columnas:
+partidos = partidos.drop(columns=["venue_id", "stage_id", "kickoff_time_utc",'home_team_id', 'away_team_id', 'status', 'result_type',
+'home_xg', 'away_xg', 'player_of_the_match_id', 'capacidad_estadio_pct', 'clima', 'team_id_x', 'team_id_y'])
+partidos.rename(columns={"match_id":"index_partido", "date":"fecha_partido", "stage_name":"ronda", "stadium_name":"estadio", "city":"ciudad_partido", "country":"pais_partido", "home_score":"marcador_local", "away_score":"marcador_visitante", "home_penalty_score":"penalty_local", "away_penalty_score":"penalty_visitante"}, inplace=True)
+print(partidos.columns)
