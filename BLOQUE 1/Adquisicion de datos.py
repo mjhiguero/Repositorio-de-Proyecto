@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.linear_model import LinearRegression
 import os
+import re
 
 # BLOQUE 1 - EXPLORACIÓN Y PREPARACIÓN DE LOS DATASETS
 
@@ -192,18 +193,36 @@ eventos = eventos.set_index("index_evento")
 
 
 #APARTADO 3
+
+#PARTIDOS:
 #cambios de nombres y limpieza de penaltis
 #Los valores negativos se sustituyen por 0, los positivos se dividen entre 10
 
-partidos.loc[partidos["marcador_local"] < 0, "marcador_local"] = 0
-partidos.loc[partidos["marcador_visitante"] < 0, "marcador_visitante"] = 0
+partidos.loc[partidos["penalty_local"] < 0, "penalty_local"] = 0
+partidos.loc[partidos["penalty_visitante"] < 0, "penalty_visitante"] = 0
 
-partidos.loc[partidos["marcador_local"] > 0, "marcador_local"] = (partidos.loc[partidos["marcador_local"] > 0, "marcador_local"] / 10)
-partidos.loc[partidos["marcador_visitante"] > 0, "marcador_visitante"] = (partidos.loc[partidos["marcador_visitante"] > 0, "marcador_visitante"] / 10)
+partidos.loc[partidos["penalty_local"] > 0, "penalty_local"] = (partidos.loc[partidos["penalty_local"] > 0, "penalty_local"] / 10)
+partidos.loc[partidos["penalty_visitante"] > 0, "penalty_visitante"] = (partidos.loc[partidos["penalty_visitante"] > 0, "penalty_visitante"] / 10)
 
 # Convertimos a enteros
-partidos["marcador_local"] = partidos["marcador_local"].astype(int)
-partidos["marcador_visitante"] = partidos["marcador_visitante"].astype(int)
+partidos["penalty_local"] = partidos["penalty_local"].astype(int)
+partidos["penalty_visitante"] = partidos["penalty_visitante"].astype(int)
+
+
+#JUGADORES:
+#Convertimos el valor del mercado en millones de euros:
+jugadores["valor_mercado"] = jugadores["valor_mercado"] * 1_000_000
+
+#Convertimos a enteros las columnas necesarias:
+convertir = ["goles", "asistencias", "tiros", "tarjetas_amarillas", "tarjetas_rojas","paradas", "goles_concedidos", "partidos_seleccion", "valor_mercado"]
+jugadores[convertir] = jugadores[convertir].fillna(0)
+jugadores[convertir] = jugadores[convertir].astype(int)
+
+
+#EVENTOS:
+eventos[["index_partido", "minuto_evento"]] = eventos[["index_partido", "minuto_evento"]].fillna(0)
+eventos[["index_partido", "minuto_evento"]] = eventos[["index_partido", "minuto_evento"]].astype(int)
+
 
 #APARTADO 4
 #Limpieza de partidos, jugadores y eventos
@@ -292,14 +311,13 @@ eventos.loc[eventos["minuto_evento"] < 0, "minuto_evento"] = 0
 
 
 #APARTADO 5
-#Se buscan y cambian los minutos anomalos y se une la variable
-# Review VAR con VAR Review
+#Se buscan y cambian los minutos anomalos y se une la variable Review VAR con VAR Review
 
 print("Tipos de evento:")
 print(eventos["tipo_evento"].value_counts())
 
 print("\nMinutos anómalos:")
-print(eventos[(eventos["minuto_evento"] < 0) | (eventos["minuto_evento"] > 130)])
+print(eventos[(eventos["minuto_evento"] < 0) | (eventos["minuto_evento"] > 120)])
 
 print("\nEventos con minuto 999:")
 print(eventos[eventos["minuto_evento"] == 999])
@@ -307,5 +325,49 @@ print(eventos[eventos["minuto_evento"] == 999])
 print("\nEventos con minuto -45:")
 print(eventos[eventos["minuto_evento"] == -45])
 
-eventos.loc[(eventos["minuto_evento"] < 0) | (eventos["minuto_evento"] > 130),"minuto_evento"] = np.nan
+eventos.loc[(eventos["minuto_evento"] <= 0) | (eventos["minuto_evento"] > 120),"minuto_evento"] = np.nan
 eventos["tipo_evento"] = eventos["tipo_evento"].replace("Review VAR", "VAR Review")
+
+
+
+#APARTADO 6
+# Determinamos los distintos tipos de expresión de la fecha en partidos y ponemos todo en el mismo formato:
+
+def convertir_fecha(fecha):
+    fecha = str(fecha)
+
+    if re.fullmatch(r"(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/\d{4}", fecha): #dia/mes/año
+        ...
+    elif re.fullmatch(r"(0[1-9]|1[0-2])/(0[1-9]|[12][0-9]|3[01])/\d{4}", fecha): #mes/día/año
+
+    elif re.fullmatch(r"\d{1,2} [A-Za-z]+ \d{4}", fecha): # day Month 2026
+        ...
+
+    elif re.fullmatch(r"[A-Za-z]+ \d{1,2}, \d{4}", fecha): # Month day, 2026
+        ...
+
+    
+    elif re.fullmatch(r"\d{1,2}-[A-Za-z]{3}-\d{2}", fecha): # día-mes(acortado)-26
+        ...
+
+    elif re.fullmatch(r"\d{4}-\d{2}-\d{2}T.*Z", fecha):# 2026-mes-diaTxx:xx:xxZ
+        ...
+
+    # 14.06.2026
+    elif re.fullmatch(r"\d{1,2}\.\d{2}\.\d{4}", fecha): # dia.mes.2026
+        ...
+
+    
+    elif re.fullmatch(r"[A-Za-z]{3} \d{1,2} \d{4}", fecha): # Mes (acortado) día 2026
+        ...
+
+    
+    elif re.fullmatch(r"\d{8}", fecha): # 2026díames
+        ...
+
+    
+    elif re.fullmatch(r"\d{1,2} de [A-Za-z]+ de \d{4}", fecha): # día de mes de 2026
+        ...
+     
+    elif re.fullmatch(r"\d{2}-\d{2}-\d{4}", fecha): # mes-día-2026
+        ...
