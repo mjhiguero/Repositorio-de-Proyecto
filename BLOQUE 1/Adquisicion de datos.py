@@ -176,7 +176,7 @@ jugadores = jugadores.merge(squads[["player_name", "club_team","market_value_eur
 jugadores.rename(columns={"club_team":"club_jugador", "market_value_eur": "valor_mercado", "caps": "partidos_seleccion", 'player_name': "nombre_jugador", 'position': "posicion", 'matches_played':"partidos_jugados", 'minutes_played':"minutos_jugados", 'goals':"goles",'assists': "asistencias", 'shots':"tiros", 'yellow_cards':"tarjetas_amarillas", 'red_cards':"tarjetas_rojas", 'saves':"paradas",'goals_conceded': "goles_concedidos", 'average_rating':"calificacion_media"}, inplace=True)
 jugadores.drop(columns=["player_id","team_id","matches_started","shots_on_target", "penalty_goals", "own_goals", "clean_sheets", "Unnamed: 18"], inplace=True)
 
-jugadores.set_index("nombre_jugador")
+jugadores = jugadores.set_index("nombre_jugador")
 
 
 #EVENTOS
@@ -189,3 +189,71 @@ eventos.drop(columns=["player_id", "team_id"], inplace=True)
 eventos.rename(columns={"team_name":"seleccion_evento", "player_name": "nombre_jugador", "minute": "minuto_evento", "event_id": "index_evento", "match_id": "index_partido", "event_type": "tipo_evento"}, inplace=True)
 
 eventos = eventos.set_index("index_evento")
+
+
+#APARTADO 3
+#cambios de nombres y limpieza de penaltis
+#Los valores negativos se sustituyen por 0, los positivos se dividen entre 10
+
+partidos.loc[partidos["marcador_local"] < 0, "marcador_local"] = 0
+partidos.loc[partidos["marcador_visitante"] < 0, "marcador_visitante"] = 0
+
+partidos.loc[partidos["marcador_local"] > 0, "marcador_local"] = (partidos.loc[partidos["marcador_local"] > 0, "marcador_local"] / 10)
+partidos.loc[partidos["marcador_visitante"] > 0, "marcador_visitante"] = (partidos.loc[partidos["marcador_visitante"] > 0, "marcador_visitante"] / 10)
+
+# Convertimos a enteros
+partidos["marcador_local"] = partidos["marcador_local"].astype(int)
+partidos["marcador_visitante"] = partidos["marcador_visitante"].astype(int)
+
+#APARTADO 4
+#Limpieza de partidos, jugadores y eventos
+#Comprobación y trato de nulos, comprobación y eliminación 
+# de duplicados y Valores anómalos
+
+
+print("\n" + "=" * 70)
+print("VALORES NULOS")
+print("=" * 70)
+
+print("\nPARTIDOS:")
+print(partidos.isnull().sum())
+
+print("\nJUGADORES:")
+print(jugadores.isnull().sum())
+
+print("\nEVENTOS:")
+print(eventos.isnull().sum())
+
+#Duplicados
+print("\n" + "=" * 70)
+print("VALORES DUPLICADOS")
+print("=" * 70)
+
+print("Duplicados en partidos:", partidos.duplicated().sum())
+print("Duplicados en jugadores:", jugadores.duplicated().sum())
+print("Duplicados en eventos:", eventos.duplicated().sum())
+
+# Hay que tener en cuenta los nombres de jugadores repetidos 
+print("Jugadores con nombres repetidos:", jugadores.index.duplicated().sum())
+
+partidos = partidos.drop_duplicates()
+jugadores = jugadores.drop_duplicates()
+eventos = eventos.drop_duplicates()
+
+#Comprobamos los valores que se encuentran lejos del común
+# estos valores influyen negativamente a la hora de hacer la media
+#y demás medidas estadísticas
+
+print("\n" + "=" * 70)
+print("ANÁLISIS DE VALORES ANÓMALOS")
+print("=" * 70)
+
+print("\nPARTIDOS:")
+print(partidos.describe())
+
+print("\nJUGADORES:")
+print(jugadores.describe())
+
+print("\nEVENTOS:")
+print(eventos.describe())
+
