@@ -257,3 +257,55 @@ print(jugadores.describe())
 print("\nEVENTOS:")
 print(eventos.describe())
 
+#En eventos hay anomalos, se lidiara con ellos en el 
+#proximo apartado
+
+# con este histograma podemos comprobar penaltis
+plt.figure(figsize=(8, 5))
+
+plt.hist(partidos["penalty_local"], bins=10, alpha=0.7, label="Local")
+plt.hist(partidos["penalty_visitante"], bins=10, alpha=0.7, label="Visitante")
+
+plt.xlabel("Penaltis")
+plt.ylabel("Número de partidos")
+plt.title("Distribución de penaltis por partido")
+plt.legend()
+plt.grid(axis="y", alpha=0.3)
+
+plt.show()
+
+# Además hay que tener en cuenta la posibilidad de valores negativos
+# en partidos ya se han cambiado previamente
+print("\nValores negativos en jugadores:")
+print("Minutos negativos:", (jugadores["minutos_jugados"] < 0).sum())
+print("Goles negativos:", (jugadores["goles"] < 0).sum())
+print("Asistencias negativas:", (jugadores["asistencias"] < 0).sum())
+print("Tiros negativos:", (jugadores["tiros"] < 0).sum())
+
+#como dice la salida en jugadores no hay negativos, veamos en eventos
+print("\nValores negativos en EVENTOS:")
+print("Minuto:", (eventos["minuto_evento"] < 0).sum())
+
+#como hay negativos se modifican por 0
+eventos.loc[eventos["minuto_evento"] < 0, "minuto_evento"] = 0
+
+
+
+#APARTADO 5
+#Se buscan y cambian los minutos anomalos y se une la variable
+# Review VAR con VAR Review
+
+print("Tipos de evento:")
+print(eventos["tipo_evento"].value_counts())
+
+print("\nMinutos anómalos:")
+print(eventos[(eventos["minuto_evento"] < 0) | (eventos["minuto_evento"] > 130)])
+
+print("\nEventos con minuto 999:")
+print(eventos[eventos["minuto_evento"] == 999])
+
+print("\nEventos con minuto -45:")
+print(eventos[eventos["minuto_evento"] == -45])
+
+eventos.loc[(eventos["minuto_evento"] < 0) | (eventos["minuto_evento"] > 130),"minuto_evento"] = np.nan
+eventos["tipo_evento"] = eventos["tipo_evento"].replace("Review VAR", "VAR Review")
