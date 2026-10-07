@@ -333,41 +333,60 @@ eventos["tipo_evento"] = eventos["tipo_evento"].replace("Review VAR", "VAR Revie
 #APARTADO 6
 # Determinamos los distintos tipos de expresión de la fecha en partidos y ponemos todo en el mismo formato:
 
-def convertir_fecha(fecha):
-    fecha = str(fecha)
-
+def convertir_fecha(fila):
+    fecha = str(fila["fecha_partido"])
+    traduccion_meses = {"junio": "06", "julio": "07", "jun": "06", "jul": "07", "Jun": "06", "Jul": "07", "June": "06", "July": "07"}
+    
     if re.fullmatch(r"(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/\d{4}", fecha): #dia/mes/año
-        ...
+       return fecha
+    
     elif re.fullmatch(r"(0[1-9]|1[0-2])/(0[1-9]|[12][0-9]|3[01])/\d{4}", fecha): #mes/día/año
+        lista = fecha.split("/")
+        return lista[1] + "/" + lista[0] + "/" + lista[2]
 
     elif re.fullmatch(r"\d{1,2} [A-Za-z]+ \d{4}", fecha): # day Month 2026
-        ...
+        lista = fecha.split()
+        lista[1] = traduccion_meses[lista[1]]
+        return lista[0] + "/" + lista[1] + "/" + lista[2]
 
     elif re.fullmatch(r"[A-Za-z]+ \d{1,2}, \d{4}", fecha): # Month day, 2026
-        ...
+        lista = fecha.split()
+        lista[0] = traduccion_meses[lista[0]]
+        dia = lista[1][:-1]
+        return dia + "/" + lista[0] + "/" + lista[2]
 
-    
     elif re.fullmatch(r"\d{1,2}-[A-Za-z]{3}-\d{2}", fecha): # día-mes(acortado)-26
-        ...
+        lista = fecha.split("-")
+        lista[1] = traduccion_meses[lista[1]]
+        return lista[0] + "/" + lista[1] + "/" + "20" + lista[2] 
 
     elif re.fullmatch(r"\d{4}-\d{2}-\d{2}T.*Z", fecha):# 2026-mes-diaTxx:xx:xxZ
-        ...
+        fuera_hora = fecha.split("T")
+        lista = fuera_hora[0].split("-")
+        return lista[2] + "/" + lista[1] + "/" + lista[0]
 
-    # 14.06.2026
     elif re.fullmatch(r"\d{1,2}\.\d{2}\.\d{4}", fecha): # dia.mes.2026
-        ...
+        lista = fecha.split(".")
+        return lista[0] + "/" + lista[1] + "/" + lista[2]
 
-    
     elif re.fullmatch(r"[A-Za-z]{3} \d{1,2} \d{4}", fecha): # Mes (acortado) día 2026
-        ...
-
+        lista = fecha.split()
+        lista[0] = traduccion_meses[lista[0]]
+        return lista[1] + "/" + lista[0] + "/" + lista[2]
     
     elif re.fullmatch(r"\d{8}", fecha): # 2026díames
-        ...
+        return fecha[5:7] + "/" + fecha[7:] + "/" + fecha[:5]
 
-    
     elif re.fullmatch(r"\d{1,2} de [A-Za-z]+ de \d{4}", fecha): # día de mes de 2026
-        ...
+        lista = fecha.split()
+        if len(lista[0]) == 1:
+            lista[0] = "0" + lista[0]
+        lista[2] = traduccion_meses[lista[2]]
+        return lista[0] + "/" + lista[2] + "/" + lista[4]
      
     elif re.fullmatch(r"\d{2}-\d{2}-\d{4}", fecha): # mes-día-2026
-        ...
+        lista = fecha.split("-")
+        return lista[1] + "/" + lista[0] + "/" + lista[2]
+
+partidos["fecha_partido"] = partidos.apply(convertir_fecha, axis=1)
+print(partidos["fecha_partido"])
