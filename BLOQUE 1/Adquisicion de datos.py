@@ -390,3 +390,42 @@ def convertir_fecha(fila):
 
 partidos["fecha_partido"] = partidos.apply(convertir_fecha, axis=1)
 print(partidos["fecha_partido"])
+
+#APARTADO 7 - IMPUTACIÓN:
+#Valor del mercado: Imputación por la media
+jugadores.loc[(jugadores["valor_mercado"] <= 0),"valor_mercado"] = np.nan
+
+medias_vm = jugadores.groupby("seleccion_nacional", as_index=False)["valor_mercado"].mean()
+medias_vm = medias_vm.rename(columns={"valor_mercado": "media_seleccion"})
+jugadores = jugadores.merge(medias_vm[["seleccion_nacional", "media_seleccion"]], on="seleccion_nacional", how="left")
+jugadores["valor_mercado"] = jugadores["valor_mercado"].fillna(jugadores["media_seleccion"])
+jugadores = jugadores.drop(columns="media_seleccion")
+
+
+#Calificación media: Imputación por regresión
+porteros = jugadores["posicion"] == "GK"
+campo = jugadores["posicion"] != "GK"
+
+#Primero los porteros:
+col_porteros = ["tarjetas_amarillas","tarjetas_rojas", "paradas", "goles_concedidos"]
+porteros_no_nulos = jugadores[porteros & jugadores["calificacion_media"].notna()]
+modelo_porteros = LinearRegression() #creamos el modelo
+modelo_porteros.fit(porteros_no_nulos[col_porteros],porteros_no_nulos["calificacion_media"]) #entrenamos el modelo
+nulos_porteros = porteros & jugadores["calificacion_media"].isna()
+jugadores.loc[nulos_porteros, "calificacion_media"] = modelo_porteros.predict(jugadores.loc[nulos_porteros, col_porteros])
+
+#Después los jugadores del campo:
+col_campo = ["tarjetas_amarillas","tarjetas_rojas", "goles", "asistencias"]
+campo_no_nulos = jugadores[campo & jugadores["calificacion_media"].notna()]
+modelo_campo = LinearRegression() 
+modelo_campo.fit(campo_no_nulos[col_campo], campo_no_nulos["calificacion_media"]) 
+nulos_campo = campo & jugadores["calificacion_media"].isna()
+jugadores.loc[nulos_campo, "calificacion_media"] = modelo_campo.predict(jugadores.loc[nulos_campo, col_campo])
+
+#Minuto_evento: Imputación por interpolación
+eventos = eventos.sort_values(["index_partido", "index_evento"]) #ordenamos los eventos por partido y dentro de ellos por minuto
+
+def interpolar(serie):
+    return serie.interpolate()
+
+eventos["minuto_evento"] = (eventos.groupby("index_partido")["minuto_evento"].transform(interpolar))
