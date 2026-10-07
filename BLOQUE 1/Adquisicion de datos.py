@@ -279,19 +279,6 @@ print(eventos.describe())
 #En eventos hay anomalos, se lidiara con ellos en el 
 #proximo apartado
 
-# con este histograma podemos comprobar penaltis
-plt.figure(figsize=(8, 5))
-
-plt.hist(partidos["penalty_local"], bins=10, alpha=0.7, label="Local")
-plt.hist(partidos["penalty_visitante"], bins=10, alpha=0.7, label="Visitante")
-
-plt.xlabel("Penaltis")
-plt.ylabel("Número de partidos")
-plt.title("Distribución de penaltis por partido")
-plt.legend()
-plt.grid(axis="y", alpha=0.3)
-
-plt.show()
 
 # Además hay que tener en cuenta la posibilidad de valores negativos
 # en partidos ya se han cambiado previamente
@@ -429,3 +416,12 @@ def interpolar(serie):
     return serie.interpolate()
 
 eventos["minuto_evento"] = (eventos.groupby("index_partido")["minuto_evento"].transform(interpolar))
+
+
+#APARTADO 8
+#Exportación de los datasets a excel
+
+partidos.to_excel("partidosWC26.xlsx", index=True)
+eventos.to_excel("eventosWC26.xlsx", index=True)
+jugadores.to_excel("jugadoresWC2026.xlsx", index=True)
+print("EXPORTACIÓN COMPLETADA")
