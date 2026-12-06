@@ -1,8 +1,4 @@
-# ==================================================
-# BLOQUE 4 - PROYECTO MUNDIAL 2026
-# ==================================================
-
-# 1. IMPORTACIÓN DE LIBRERÍAS
+# importación de librerías
 import requests
 import pandas as pd
 import plotly.express as px
@@ -11,27 +7,98 @@ import time
 import os
 import streamlit as st
 
-# EJERCICIO 2: Conexión con API-Football
 
-api_key = getpass("Introduce tu API Key: ")
+# ejercicio 2: conexión con football-data
 
-url = "https://v3.football.api-sports.io/status"
+# se utiliza football-data porque permite consultar el mundial 2026 gratuitamente
 
-headers = {"x-apisports-key": api_key}
+api_key = getpass("Introduce tu API Token: ")  # solicitar el token de forma segura
 
-response = requests.get(url, headers=headers, timeout=30)
-
-print(response.status_code)
-print(response.json())
-
-
-# 3. EJERCICIO 3 - ANÁLISIS DE FECHAS DE NACIMIENTO
-
-# 4. EJERCICIO 4 - ANÁLISIS DE LAS CINCO GRANDES LIGAS
-
-api_key = getpass("Introduce tu API Token: ")  # solicitar el token
+url = "https://api.football-data.org/v4/competitions/WC/teams"  # endpoint de selecciones
 
 headers = {"X-Auth-Token": api_key}  # autenticación
+params = {"season": 2026}  # temporada del mundial
+
+response = requests.get(url, headers=headers, params=params, timeout=30)  # realizar la petición HTTP
+
+response.raise_for_status()  # comprobar posibles errores HTTP
+
+datos = response.json()  # convertir la respuesta JSON en un diccionario
+
+
+# ejercicio 3: distribución de fechas de nacimiento
+
+filas = []  # lista para almacenar los datos de los jugadores
+
+for equipo in datos["teams"]:  # recorrer las selecciones
+    for jugador in equipo["squad"]:  # recorrer los jugadores de cada selección
+
+        filas.append({"id_jugador": jugador["id"], "nombre_jugador": jugador["name"], "seleccion_nacional": equipo["name"], "fecha_nacimiento": jugador["dateOfBirth"]})
+
+jugadores_api = pd.DataFrame(filas)  # crear el dataframe
+
+print(jugadores_api.head())  # visualizar las primeras filas
+print("Total de jugadores:", len(jugadores_api))  # número de jugadores
+print("Total de selecciones:", jugadores_api["seleccion_nacional"].nunique())  # número de selecciones distintas
+print("Jugadores duplicados:", jugadores_api["id_jugador"].duplicated().sum())  # comprobar duplicados
+print("Fechas de nacimiento nulas:", jugadores_api["fecha_nacimiento"].isna().sum())  # comprobar valores nulos
+
+# identificar jugadores con fechas de nacimiento nulas
+jugadores_nulos = jugadores_api[jugadores_api["fecha_nacimiento"].isna()]
+print(jugadores_nulos.to_string(index=False))
+
+# completar la fecha de nacimiento faltante según el listado oficial de la fifa
+jugadores_api.loc[(jugadores_api["id_jugador"] == 270697) & (jugadores_api["fecha_nacimiento"].isna()), "fecha_nacimiento"] = "2006-06-09"
+
+print("Fechas de nacimiento nulas:", jugadores_api["fecha_nacimiento"].isna().sum())  # comprobar la corrección
+
+
+# buscamos el jugador que está de más y que pertenece a senegal
+jugadores_excel = pd.read_excel("BLOQUE 2/DATOS_CORRECTOS/jugadoresWC26.xlsx")  # cargar el excel
+senegal_excel = jugadores_excel[jugadores_excel["seleccion_nacional"] == "Senegal"]
+senegal_api = jugadores_api[jugadores_api["seleccion_nacional"] == "Senegal"]
+
+print("Jugadores de Senegal en el Excel:")
+print(senegal_excel["nombre_jugador"].to_string(index=False))
+
+print("Jugadores de Senegal en la API:")
+print(senegal_api["nombre_jugador"].to_string(index=False))
+
+
+# eliminar el jugador adicional de senegal identificado al comparar las listas
+jugadores_api = jugadores_api[jugadores_api["nombre_jugador"] != "Pape Thiaw"].copy()
+print("Total de jugadores:", len(jugadores_api))  # comprobar el total
+
+
+# tratamiento de las fechas de nacimiento
+jugadores_api["fecha_nacimiento"] = pd.to_datetime(jugadores_api["fecha_nacimiento"])  # convertir las fechas a formato datetime
+
+jugadores_api["mes_nacimiento"] = jugadores_api["fecha_nacimiento"].dt.month  # extraer el mes
+distribucion = jugadores_api["mes_nacimiento"].value_counts().sort_index()  # contar jugadores por mes
+print(distribucion)
+
+
+# gráfico de distribución de fechas de nacimiento
+
+meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+
+distribucion = distribucion.reindex(range(1, 13), fill_value=0)  # incluir todos los meses
+
+fig = px.bar(x=meses, y=distribucion.values, title="Distribución de fechas de nacimiento - Mundial 2026", labels={"x": "Mes de nacimiento", "y": "Número de jugadores"}, text_auto=True)  # crear el gráfico de barras
+fig.show()  # mostrar el gráfico
+
+
+# conclusiones:
+# se observa una mayor representación de jugadores nacidos durante
+# los primeros meses del año, con un 55,21 % de jugadores nacidos
+# en el primer semestre frente a un 44,79 % en el segundo.
+# estos resultados son compatibles con la hipótesis planteada en
+# el enunciado, aunque no permiten establecer una relación causal
+# entre la fecha de nacimiento y el éxito deportivo.
+
+
+# ejercicio 4: análisis de las 5 ligas
+
 params = {"season": 2025}  # temporada 2025/2026
 
 ligas = {"PD": "La Liga", "PL": "Premier League", "BL1": "Bundesliga", "SA": "Serie A", "FL1": "Ligue 1"}  # identificadores de las cinco grandes ligas
@@ -62,27 +129,8 @@ print(jugadores_ligas["liga"].value_counts())  # contar jugadores por liga
 print("Identificadores repetidos:", jugadores_ligas["id_jugador"].duplicated().sum())
 
 
-# extracción de los jugadores del mundial
-
-url = "https://api.football-data.org/v4/competitions/WC/teams"
-
-params = {"season": 2026}  # temporada del mundial
-
-response = requests.get(url, headers=headers,
-                        params=params, timeout=30)  # realizar la petición
-
-response.raise_for_status()  # comprobar posibles errores HTTP
-datos = response.json()  # convertir la respuesta en un diccionario
-
-filas = []  # lista para almacenar los jugadores del mundial
-
-for equipo in datos["teams"]:  # recorrer las selecciones
-    for jugador in equipo["squad"]:  # recorrer los jugadores
-        filas.append({"id_jugador": jugador["id"], "nombre_jugador": jugador["name"], "seleccion_nacional": equipo["name"]})
-
-jugadores_mundial = pd.DataFrame(filas)  # crear el dataframe
-
-jugadores_mundial = jugadores_mundial[jugadores_mundial["nombre_jugador"] != "Pape Thiaw"].copy()  # eliminar el registro adicional de senegal
+# reutilizar los jugadores del mundial obtenidos en el ejercicio 3
+jugadores_mundial = jugadores_api[["id_jugador", "nombre_jugador", "seleccion_nacional"]].copy()
 print("Jugadores del Mundial:", len(jugadores_mundial))
 
 
@@ -97,7 +145,6 @@ print("Jugadores sin liga asignada:", jugadores_mundial["liga"].isna().sum())
 
 # comprobación de los clubes con el excel del bloque 1
 
-jugadores_excel = pd.read_excel("BLOQUE 2/DATOS_CORRECTOS/jugadoresWC26.xlsx")  # cargar el excel
 
 # correspondencias de los nombres de los clubes
 equivalencias = {
@@ -164,6 +211,7 @@ distribucion_selecciones = jugadores_excel.groupby(["seleccion_nacional", "liga"
 fig2 = px.bar(distribucion_selecciones, x="seleccion_nacional", y="num_jugadores", color="liga", title="Distribución de jugadores por liga y selección", labels={"seleccion_nacional": "Selección nacional", "num_jugadores": "Número de jugadores", "liga": "Liga"}, barmode="stack")  # crear el gráfico de barras apiladas
 fig2.show()  # mostrar el gráfico
 
+
 # tercer gráfico: comparación con los mundiales anteriores
 
 historico = pd.DataFrame({"mundial": ["2018", "2022", "2026"], "total_jugadores": [736, 831, len(jugadores_excel)], "jugadores_cinco_ligas": [385, 417, (jugadores_excel["liga"] != "Otras ligas").sum()]})  # crear el dataframe con los datos históricos
@@ -197,47 +245,30 @@ fig3.show()  # mostrar el gráfico
 # asegurar que sea la única causa de esta disminución.
 
 
-# 5. EJERCICIO 5 - PREPARACIÓN DE LOS DATOS DE LOS ESTADIOS
+# ejercicio 5: preparación de datos de los estadios
 
-# Leer los partidos
-partidos = pd.read_excel("partidosWC26.xlsx")
-
-# Seleccionar las columnas necesarias
-estadios = partidos[["estadio", "ciudad_partido", "pais_partido"]]
-
-# Eliminar estadios repetidos
-estadios = estadios.drop_duplicates()
-
-# Cambiar nombres de columnas
-estadios = estadios.rename(columns={"estadio": "Estadio", "ciudad_partido": "Ciudad", "pais_partido": "Pais"})
-
-# Normalizar los países
-estadios["Pais"] = estadios["Pais"].str.strip().str.upper()
-
-# Sustituir los códigos por nombres completos
-estadios["Pais"] = estadios["Pais"].replace({"USA": "United States", "MEX": "Mexico", "CAN": "Canada"})
+partidos = pd.read_excel("partidosWC26.xlsx")  # leer los partidos
+estadios = partidos[["estadio", "ciudad_partido", "pais_partido"]].drop_duplicates()  # seleccionar los estadios sin duplicados
+estadios = estadios.rename(columns={"estadio": "Estadio", "ciudad_partido": "Ciudad", "pais_partido": "Pais"})  # cambiar los nombres de las columnas
+estadios["Pais"] = estadios["Pais"].str.strip().str.upper()  # normalizar los países
+estadios["Pais"] = estadios["Pais"].replace({"USA": "United States", "MEX": "Mexico", "CAN": "Canada"})  # sustituir los códigos por nombres completos
 
 
-
-# Guardar el resultado
-estadios.to_excel("estadios.xlsx", index=False)
+estadios.to_excel("estadios.xlsx", index=False)  # guardar el resultado
 print(estadios)
 print("Número de estadios:", len(estadios))
 
-# 6. EJERCICIO 6 - OBTENCIÓN DE COORDENADAS CON OPENSTREETMAP
+
+# ejercicio 6: obtención de coordenadas con openstreetmap
 
 if os.path.exists("estadios_coordenadas.xlsx"):
     estadios = pd.read_excel("estadios_coordenadas.xlsx")
 else:
-    estadios = pd.read_excel("estadios.xlsx")
-    estadios["Latitud"] = None
-    estadios["Longitud"] = None
+    estadios["Latitud"] = None  # inicializar la latitud
+    estadios["Longitud"] = None  # inicializar la longitud
 
-# URL de OpenStreetMap
-url = "https://nominatim.openstreetmap.org/search"
-
-# Identificación del programa
-cabeceras = { "User-Agent": "ProyectoMundial2026/1.0"}
+url = "https://nominatim.openstreetmap.org/search"  # url de openstreetmap
+cabeceras = {"User-Agent": "ProyectoMundial2026/1.0"}  # identificar el programa
 
 nombres_busqueda = {
     "Mexico City Stadium (Estadio Azteca)": "Estadio Azteca, Ciudad de Mexico, Mexico",
@@ -257,69 +288,40 @@ nombres_busqueda = {
     "Monterrey Stadium (Estadio BBVA)": "Estadio BBVA, Guadalupe, Mexico",
     "Vancouver Stadium (BC Place)": "BC Place, Vancouver, Canada"
 }
-# Recorrer todos los estadios
-for indice, fila in estadios.iterrows():
 
-    # Si ya tiene coordenadas, no repetir la búsqueda
-    if pd.notna(fila["Latitud"]) and pd.notna(fila["Longitud"]):
+for indice, fila in estadios.iterrows():  # recorrer todos los estadios
+
+    if pd.notna(fila["Latitud"]) and pd.notna(fila["Longitud"]):  # no repetir la búsqueda si ya tiene coordenadas
         continue
 
     busqueda = nombres_busqueda[fila["Estadio"]]
 
-    parametros = {
-        "q": busqueda,
-        "format": "json",
-        "limit": 1
-    }
+    parametros = {"q": busqueda, "format": "json", "limit": 1}
 
-    respuesta = requests.get(
-        url,
-        params=parametros,
-        headers=cabeceras,
-        timeout=30
-    )
+    respuesta = requests.get(url, params=parametros, headers=cabeceras, timeout=30)
 
     respuesta.raise_for_status()
     datos = respuesta.json()
 
+    if len(datos) == 0 and fila["Estadio"] == "Kansas City Stadium (Arrowhead Stadium)":  # búsqueda alternativa para kansas city
+        time.sleep(1)  # esperar antes de realizar otra petición
+        url_lookup = "https://nominatim.openstreetmap.org/lookup"
+        parametros_lookup = {"osm_ids": "W65960012", "format": "json"}
+        respuesta = requests.get(url_lookup, params=parametros_lookup, headers=cabeceras, timeout=30)
+        respuesta.raise_for_status()
+        datos = respuesta.json()
+
     if len(datos) > 0:
         estadios.at[indice, "Latitud"] = float(datos[0]["lat"])
         estadios.at[indice, "Longitud"] = float(datos[0]["lon"])
-
         print("Encontrado:", fila["Estadio"])
-
     else:
-        if fila["Estadio"] == "Kansas City Stadium (Arrowhead Stadium)":
-
-            url_lookup = "https://nominatim.openstreetmap.org/lookup"
-
-            parametros_lookup = {
-                "osm_ids": "W65960012",
-                "format": "json"
-            }
-
-            respuesta = requests.get(
-                url_lookup,
-                params=parametros_lookup,
-                headers=cabeceras
-            )
-
-            datos = respuesta.json()
-
-            if len(datos) > 0:
-                estadios.at[indice, "Latitud"] = float(datos[0]["lat"])
-                estadios.at[indice, "Longitud"] = float(datos[0]["lon"])
-                print("Encontrado:", fila["Estadio"])
-            else:
-                print("No encontrado:", fila["Estadio"])
-
-    
+        print("No encontrado:", fila["Estadio"])
 
     time.sleep(1)
 
 
-# Guardar el resultado
-estadios.to_excel("estadios_coordenadas.xlsx", index=False)
+estadios.to_excel("estadios_coordenadas.xlsx", index=False)  # guardar el resultado
 
 print("\nCoordenadas guardadas correctamente")
 print(estadios)
@@ -330,147 +332,62 @@ print("\nTotal de estadios:", len(estadios))
 print("Estadios con coordenadas:", estadios["Latitud"].notna().sum())
 
 
-# Leer los dos Excel
-partidos = pd.read_excel("partidosWC26.xlsx")
-estadios = pd.read_excel("estadios_coordenadas.xlsx")
-
-# Limpiar los nombres de los estadios
-partidos["estadio"] = partidos["estadio"].str.strip()
+partidos["estadio"] = partidos["estadio"].str.strip()  # limpiar los nombres de los estadios
 estadios["Estadio"] = estadios["Estadio"].str.strip()
 
-# Unir los partidos con las coordenadas
-datos = partidos.merge(
-    estadios,
-    left_on="estadio",
-    right_on="Estadio"
-)
+datos = partidos.merge(estadios, left_on="estadio", right_on="Estadio")  # unir los partidos con las coordenadas
 
-# Mostrar el resultado
-print(datos.head())
+print(datos.head())  # mostrar el resultado
 print("\nNúmero de partidos:", len(datos))
 print("Número de estadios:", datos["Estadio"].nunique())
 
 
-# Calcular los goles de cada partido
-datos["Goles"] = (
-    datos["marcador_local"] + datos["marcador_visitante"]
-)
+datos["Goles"] = datos["marcador_local"] + datos["marcador_visitante"]  # calcular los goles de cada partido
 
-# Agrupar los partidos por estadio
-resumen = datos.groupby(
-    ["Estadio", "Ciudad", "Pais", "Latitud", "Longitud"]
-).agg(
-    Partidos=("index_partido", "count"),
-    Goles=("Goles", "sum")
-).reset_index()
+resumen = datos.groupby(["Estadio", "Ciudad", "Pais", "Latitud", "Longitud"]).agg(Partidos=("index_partido", "count"), Goles=("Goles", "sum")).reset_index()  # agrupar los partidos por estadio
 
-# Mostrar el resumen
+# mostrar el resumen
 print("\nResumen por estadio:")
 print(resumen)
 
 print("\nTotal de partidos:", resumen["Partidos"].sum())
 print("Total de goles:", resumen["Goles"].sum())
 
-# 7. EJERCICIO 7 - DASHBOARD INTERACTIVO CON STREAMLIT Y PLOTLY
 
-# Configuración de la página
-st.set_page_config(
-    page_title="Mundial 2026",
-    layout="wide"
-)
+# ejercicio 7: dashboard
+
+st.set_page_config(page_title="Mundial 2026", layout="wide")  # configurar la página
 
 st.title("Estadios del Mundial 2026")
 st.write("Visualización de los partidos y goles por estadio")
 
-# Leer los Excel
-partidos = pd.read_excel("partidosWC26.xlsx")
-estadios = pd.read_excel("estadios_coordenadas.xlsx")
+datos["ronda"] = datos["ronda"].str.strip()  # limpiar los nombres de las rondas
 
-# Limpiar los nombres
-partidos["estadio"] = partidos["estadio"].str.strip()
-estadios["Estadio"] = estadios["Estadio"].str.strip()
-partidos["ronda"] = partidos["ronda"].str.strip()
+rondas = ["Todas"] + sorted(datos["ronda"].dropna().unique())  # crear el selector de rondas
 
-# Unir los datos
-datos = partidos.merge(
-    estadios,
-    left_on="estadio",
-    right_on="Estadio"
-)
+ronda_seleccionada = st.selectbox("Selecciona una ronda:", rondas)
 
-# Crear el selector de rondas
-rondas = ["Todas"] + sorted(datos["ronda"].dropna().unique())
-
-ronda_seleccionada = st.selectbox(
-    "Selecciona una ronda:",
-    rondas
-)
-
-# Filtrar los partidos según la ronda
+# filtrar los partidos según la ronda
 if ronda_seleccionada == "Todas":
     datos_filtrados = datos.copy()
 else:
-    datos_filtrados = datos[
-        datos["ronda"] == ronda_seleccionada
-    ].copy()
+    datos_filtrados = datos[datos["ronda"] == ronda_seleccionada].copy()
 
-# Calcular los goles de cada partido
-datos_filtrados["Goles"] = (
-    datos_filtrados["marcador_local"] +
-    datos_filtrados["marcador_visitante"]
-)
 
-# Agrupar los partidos por estadio
-resumen = datos_filtrados.groupby(
-    ["Estadio", "Ciudad", "Pais", "Latitud", "Longitud"]
-).agg(
-    Partidos=("index_partido", "count"),
-    Goles=("Goles", "sum")
-).reset_index()
+resumen = datos_filtrados.groupby(["Estadio", "Ciudad", "Pais", "Latitud", "Longitud"]).agg(Partidos=("index_partido", "count"), Goles=("Goles", "sum")).reset_index()  # agrupar los partidos por estadio
 
-# Eliminar estadios sin coordenadas
-resumen = resumen.dropna(
-    subset=["Latitud", "Longitud"]
-)
+resumen = resumen.dropna(subset=["Latitud", "Longitud"])  # eliminar los estadios sin coordenadas
 
-# Mostrar el resumen
+# mostrar el resumen
 st.subheader("Estadísticas por estadio")
-
 st.write("Ronda seleccionada:", ronda_seleccionada)
 
 col1, col2 = st.columns(2)
+col1.metric("Partidos jugados", int(resumen["Partidos"].sum()))
 
-col1.metric(
-    "Partidos jugados",
-    int(resumen["Partidos"].sum())
-)
+col2.metric("Goles marcados", int(resumen["Goles"].sum()))
 
-col2.metric(
-    "Goles marcados",
-    int(resumen["Goles"].sum())
-)
+# crear el mapa
+fig = px.scatter_map(resumen, lat="Latitud", lon="Longitud", size="Partidos", color="Goles", hover_name="Estadio", hover_data=["Ciudad", "Pais", "Partidos", "Goles"], zoom=2.5, map_style="open-street-map", title="Estadios del Mundial 2026")
 
-# Crear el mapa
-fig = px.scatter_map(
-    resumen,
-    lat="Latitud",
-    lon="Longitud",
-    size="Partidos",
-    color="Goles",
-    hover_name="Estadio",
-    hover_data=[
-        "Ciudad",
-        "Pais",
-        "Partidos",
-        "Goles"
-    ],
-    zoom=2.5,
-    map_style="open-street-map",
-    title="Estadios del Mundial 2026"
-)
-
-# Mostrar el mapa
-st.plotly_chart(
-    fig,
-    use_container_width=True
-)
+st.plotly_chart(fig, use_container_width=True)  # mostrar el mapa
